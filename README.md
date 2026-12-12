@@ -1,76 +1,74 @@
 # Lantern Cartographer — The Sunken Atlas
 
-[![best-maze-game-20261212-1200](https://make.fun/badge/best-maze-game-20261212-1200.svg)](https://make.fun/c/best-maze-game-20261212-1200)
+[![make.fun competition](https://make.fun/badge/best-maze-game-20261212-1200.svg)](https://make.fun/c/best-maze-game-20261212-1200)
 [![rank](https://make.fun/badge/best-maze-game-20261212-1200/indra260/lantern-cartographer/rank.svg)](https://make.fun/c/best-maze-game-20261212-1200)
 [![reward](https://make.fun/badge/best-maze-game-20261212-1200/indra260/lantern-cartographer/reward.svg)](https://make.fun/c/best-maze-game-20261212-1200)
 
-A complete maze game built for the [make.fun best maze game
-competition](https://make.fun/c/best-maze-game-20261212-1200): you are a
-cartographer with a brass lantern, charting six flooded vaults of a sunken
-atlas library. Every corridor you walk is inked onto the parchment **atlas
-map** beside the maze. Find the **brass key**, open the **golden lock**,
-slip past **moth-wardens** and ink pools, hammer **cracked-wall shortcuts**,
-chalk your route, mind the lantern oil — and reach the glowing **EXIT**
-door on a run that is **timed and counted** (time, steps, stars, score).
+Six flooded vaults. One brass lantern. Chart every corridor on your
+parchment atlas, find the brass key, slip past the moth-wardens, and reach
+the golden EXIT door — every run timed and counted.
 
-## How to play
+An entry for the [make.fun best maze game bounty](https://make.fun/c/best-maze-game-20261212-1200):
+static files under `game/`, no build step, no network requests, played with
+keyboard and mouse in a desktop browser.
 
-- **WASD / arrow keys** — walk the corridors (smooth movement, wall sliding)
-- **Mouse click** — click any corridor and pathfind there (dashed route shown)
-- **Shift** — sprint (burns lantern oil faster)
-- **X** — drop a chalk marker; a warden hit knocks you back to your last mark
-- **B** — hammer a gold-dashed cracked wall open into a shortcut
-- **P** pause · **R** restart depth · **M** mute · **Enter** confirm
+## The six depths
 
-## What is in the game
+| Depth | Vault | Twist |
+| --- | --- | --- |
+| I | The Flooded Index | Learn the atlas |
+| II | The Stacks of Salt | Gold-dashed cracked walls, hammer shortcuts |
+| III | The Moth Gallery | Two moth-wardens hunt by scent |
+| IV | The Ink Below | Ink pools slow your boots and drink oil |
+| V | The Drowned Meridian | A tide surge floods the low corridors |
+| VI | Heart of the Atlas | The Atlas Moth guards the door and steals keys |
 
-- **Six depths that grow for a reason** — the Flooded Index teaches the
-  atlas; Stacks of Salt adds the key, locked door and cracked walls; the
-  Moth Gallery adds a patrolling warden; Ink Below floods corridors with
-  oil-drinking ink pools; the Drowned Meridian and the Heart of the Atlas
-  combine everything at 27×19 and 31×21 with two and three wardens.
-- **A map that fills as you go** — the parchment atlas inks only explored
-  corridors, with your position, chalk marks, the brass key and the golden
-  exit, plus a charted-percentage. The compass always points to the exit.
-- **Tools that change the route** — brass key and golden lock on the
-  solution path (key placed on the farthest reachable detour), hammer
-  shortcuts through the longest detours, chalk refuges, sprint-versus-oil.
-- **Wrong turns cost something** — steps and seconds are counted and scored,
-  ink pools slow you and drain oil, warden touches spill oil, add time and
-  knock you back to your chalk mark. Ink-stars reward dead-end detours.
-- **Fog and lantern light** — lit corridors near the lantern, remembered
-  corridors at half-light, unexplored stone as silhouette; the golden EXIT
-  door glows with a beacon so the way out is always findable.
-- Title screen, pause, depth-clear cards with par times and shortest-route
-  comparison, and a final graded atlas (S–D) with a per-depth table.
-- Original canvas-drawn art and procedural WebAudio (watery pluck melody,
-  key chime, door, hammer, warden wings) — no copied assets, no network
-  requests, no build step, no libraries.
+Each depth has its own palette, its own rule and a bigger vault
+(15×11 up to 25×16), generated deterministically from the run seed and
+proven solvable before it is shown.
 
-## Source layout
+## How it plays
 
-One clear job per file under `game/src/`:
-
-- `config.js` — palette, the six depths, scoring, formatting
-- `random.js` — seeded RNG so vaults and screenshots are reproducible
-- `maze-gen.js` — recursive-backtracker generation with distance-aware
-  placement of exit, door, key, stars, traps, cracked walls and wardens
-- `pathfind.js` — BFS routes shared by click-to-walk, wardens and placement
-- `player.js` — movement, wall collision, compass, tools' reach checks
-- `wardens.js` — moth-warden patrol and hunt AI
-- `render.js` — the flooded vault, lantern light, doors, characters
-- `hud.js` — timed/counted HUD, parchment atlas, screens
-- `audio.js` — procedural WebAudio sounds and music
-- `input.js` — keyboard and mouse
-- `shots.js` — screenshot scenes played forward through the real rules
-- `main.js` — state, the loop, pickups, scoring
+- **WASD / arrow keys** walk; **mouse click** pathfinds a golden route
+  ribbon to any corridor.
+- The **atlas panel** inks in as you walk: charted percent, objective
+  checklist, depth pips with stars per depth, compass to the key or EXIT.
+- **Ink-stars** hide in dead ends (66 across the atlas); charting new
+  corridors in a flowing line builds an **ink streak** worth up to ×5 score.
+- **Moth-wardens** patrol, then hunt along the true shortest path — their
+  dotted scent trail shows the chase, so escapes are skill, not luck.
+  A touch costs lantern oil, clock time and your streak.
+- **Shift** sprints and burns oil; **X** drops chalk marks that show on the
+  atlas; **B** hammers cracked walls open (loudly). Oil flasks refill the
+  lantern; a dark lantern is a slow lantern.
+- HUD counts **time, steps, stars, depth and score** at all times; the
+  victory ledger grades the whole atlas **S to D** with a per-depth table.
+- Procedural WebAudio sound: stone steps, streak-climbing star chimes, the
+  brass key, the golden lock, warden wings, a drone that sinks per depth.
 
 ## Run it
 
 ```sh
-node serve.ts        # then open http://localhost:8080
+node serve.ts            # serves game/ at http://localhost:8080
+mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts   # writes the dossier
 ```
 
-Or serve `game/` with any static file server. `main.ts` is the make.fun
-entrypoint: it copies `game/` and `screenshots/` to `/output` and writes
-the dossier with the vendored kit library. MIT licensed.
+Screenshots in `screenshots/` are real renders staged through the game's
+own `?shot=` modes (cover chase, title, depth V tide, victory ledger).
+
+## Layout
+
+- `game/src/config.js` — the six depths, palettes and tuning
+- `game/src/maze-gen.js` — seeded generation with a solvability proof
+- `game/src/pathfind.js` — BFS for routes, scent trails and the compass
+- `game/src/player.js` — movement, sprint/oil, chalk, hammer, ink streak
+- `game/src/wardens.js` — patrol, hunt, scent trails, the Atlas Moth
+- `game/src/render.js` — vault, walls, parchment atlas panel, HUD
+- `game/src/sprites.js` — hand-drawn cartographer, moths, door, key
+- `game/src/screens.js` — title, depth-clear stamp, victory ledger, pause
+- `game/src/audio.js` — procedural WebAudio, no sound files
+- `game/src/particles.js` — bursts, floating score, shake and flash
+- `game/src/shots.js` — deterministic screenshot staging
+- `main.ts` — hands `game/` and `screenshots/` in with a dossier
+
+MIT licensed. Original idea, art, names and sounds; no libraries.
