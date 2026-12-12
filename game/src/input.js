@@ -1,85 +1,70 @@
-// Keyboard and mouse input. Keys are tracked as a held set for smooth
-// walking; discrete actions (pause, chalk, hammer, confirm) fire once per
-// press through the callback. Mouse clicks report canvas coordinates so the
-// game can turn them into a walk-to waypoint or a button press.
+// Keyboard and mouse. Held keys become a movement vector each frame;
+// discrete presses (chalk, hammer, pause, restart, mute, start) are queued
+// as actions the main loop drains, so no press is lost between frames.
 
-const MOVE_KEYS = {
-  arrowup: "north", w: "north",
-  arrowdown: "south", s: "south",
-  arrowleft: "west", a: "west",
-  arrowright: "east", d: "east",
-};
-
-const ACTION_KEYS = {
-  " ": "confirm",
-  enter: "confirm",
-  p: "pause",
-  escape: "pause",
-  r: "restart",
-  m: "mute",
-  x: "chalk",
-  c: "chalk",
-  b: "hammer",
-  f: "hammer",
-  h: "help",
-};
-
-export function createInput(canvas, onAction, onClick) {
-  const held = new Set();
-  let shiftHeld = false;
-
-  function keyName(event) {
-    return event.key.length === 1 ? event.key.toLowerCase() : event.key.toLowerCase();
+export class Input {
+  constructor(canvas, view) {
+    this.canvas = canvas;
+    this.view = view;
+    this.keys = new Set();
+    this.actions = [];
+    this.clicks = [];
+    canvas.addEventListener('keydown', (event) => {
+      const key = event.key.toLowerCase();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
+        event.preventDefault();
+      }
+      if (!event.repeat) {
+        if (key === 'x') this.actions.push('chalk');
+        if (key === 'b') this.actions.push('hammer');
+        if (key === 'p' || key === 'escape') this.actions.push('pause');
+        if (key === 'r') this.actions.push('restart');
+        if (key === 'm') this.actions.push('mute');
+        if (key === 'enter' || key === ' ') this.actions.push('confirm');
+        if (key === 'h') this.actions.push('pause');
+      }
+      this.keys.add(key);
+    });
+    canvas.addEventListener('keyup', (event) => {
+      this.keys.delete(event.key.toLowerCase());
+    });
+    canvas.addEventListener('blur', () => this.keys.clear());
+    canvas.addEventListener('pointerdown', (event) => {
+      canvas.focus();
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * (view.w / rect.width);
+      const y = (event.clientY - rect.top) * (view.h / rect.height);
+      this.clicks.push({ x, y });
+    });
   }
 
-  window.addEventListener("keydown", (event) => {
-    const name = keyName(event);
-    if (name === "shift") shiftHeld = true;
-    if (MOVE_KEYS[name]) {
-      held.add(MOVE_KEYS[name]);
-      event.preventDefault();
-      return;
-    }
-    const action = ACTION_KEYS[name];
-    if (action && !event.repeat) {
-      onAction(action);
-      if (name === " " || name.startsWith("arrow")) event.preventDefault();
-    }
-  });
+  movement() {
+    const k = this.keys;
+    let x = 0, y = 0;
+    if (k.has('a') || k.has('arrowleft')) x -= 1;
+    if (k.has('d') || k.has('arrowright')) x += 1;
+    if (k.has('w') || k.has('arrowup')) y -= 1;
+    if (k.has('s') || k.has('arrowdown')) y += 1;
+    return {
+      x, y,
+      sprint: k.has('shift'),
+    };
+  }
 
-  window.addEventListener("keyup", (event) => {
-    const name = keyName(event);
-    if (name === "shift") shiftHeld = false;
-    if (MOVE_KEYS[name]) held.delete(MOVE_KEYS[name]);
-  });
+  drainActions() {
+    const out = this.actions;
+    this.actions = [];
+    return out;
+  }
 
-  window.addEventListener("blur", () => {
-    held.clear();
-    shiftHeld = false;
-  });
+  drainClicks() {
+    const out = this.clicks;
+    this.clicks = [];
+    return out;
+  }
+}
 
-  canvas.addEventListener("pointerdown", (event) => {
-    canvas.focus();
-    const rect = canvas.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width) * canvas.width;
-    const y = ((event.clientY - rect.top) / rect.height) * canvas.height;
-    onClick(x, y, event.shiftKey);
-  });
-
-  return {
-    // A normalised movement vector from the held keys, or null.
-    moveVector() {
-      let dx = 0;
-      let dy = 0;
-      if (held.has("west")) dx -= 1;
-      if (held.has("east")) dx += 1;
-      if (held.has("north")) dy -= 1;
-      if (held.has("south")) dy += 1;
-      if (dx === 0 && dy === 0) return null;
-      const length = Math.hypot(dx, dy);
-      return { dx: dx / length, dy: dy / length };
-    },
-    get sprinting() { return shiftHeld; },
-    clearHeld() { held.clear(); },
-  };
+export function pointInRect(point, rect) {
+  return rect && point.x >= rect.x && point.x <= rect.x + rect.w
+    && point.y >= rect.y && point.y <= rect.y + rect.h;
 }

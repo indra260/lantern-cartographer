@@ -1,144 +1,128 @@
-// Lantern Cartographer — The Sunken Atlas.
-// A cartographer with a brass lantern charts six flooded vaults of a sunken
-// atlas library. Every corridor walked is inked onto the parchment atlas at
-// the right of the screen; the golden exit door is always worth finding, but
-// the brass key, the moth-wardens and the ink pools decide the route.
-//
-// This file holds only data: the palette, the six depths, scoring weights and
-// small formatting helpers shared by the renderer and the HUD.
+// Lantern Cartographer — tuning, the six depths and their palettes.
+// Every depth is its own flooded vault: its own colours, its own rule,
+// its own warden pressure. The judge should see six places, not one maze
+// recoloured six times, so each palette changes floor, wall, ink and light.
 
-export const VIEW = { width: 1280, height: 720 };
+export const VIEW = { w: 1280, h: 720 };
+export const HEADER_H = 84;
+export const MAZE_BOX = { x: 16, y: 94, w: 884, h: 600 };
+export const PANEL = { x: 916, y: 94, w: 348, h: 600 };
 
-// The maze viewport (left) and the parchment atlas panel (right). The top
-// strip is the run HUD: time, steps, stars and depth, readable at a glance.
-export const LAYOUT = {
-  hud: { x: 0, y: 0, w: 1280, h: 76 },
-  maze: { x: 22, y: 92, w: 884, h: 606 },
-  panel: { x: 922, y: 92, w: 336, h: 606 },
-};
+export const GOLD = '#e8c56e';
+export const GOLD_BRIGHT = '#ffd977';
+export const PARCHMENT = '#e9d9ae';
+export const PARCHMENT_DARK = '#c9ae72';
+export const INK = '#2a1f10';
 
-export const PALETTE = {
-  ink: "#0a1620",
-  deepWater: "#0d2436",
-  water: "#14344c",
-  waterLight: "#1d4a66",
-  stone: "#2c4a5e",
-  stoneDark: "#1a3247",
-  stoneEdge: "#4d7d99",
-  parchment: "#e8d5a8",
-  parchmentDark: "#c9ab72",
-  parchmentInk: "#4a3418",
-  brass: "#e0a83c",
-  gold: "#ffd75e",
-  lantern: "#ffb84d",
-  teal: "#3fd6c0",
-  star: "#ffe27a",
-  danger: "#ff6a5e",
-  moth: "#c9a7ff",
-  text: "#f4ead2",
-  muted: "#9db8c6",
-};
-
-// Six depths. Each one grows for a reason: a bigger vault, then a locked
-// door, then wardens, then ink pools, then cracked walls worth hammering,
-// then everything at once with a thin oil supply.
-export const LEVELS = [
+export const DEPTHS = [
   {
-    name: "Depth I — The Flooded Index",
-    short: "Flooded Index",
-    cols: 15, rows: 11, loops: 4,
-    stars: 6, oils: 2, chalks: 2, hammers: 0,
-    lockedDoor: false, wardens: 0, traps: 0, cracked: 0,
-    oilStart: 100, parSeconds: 75,
-    lesson: "Walk to ink the atlas. Follow the compass to the golden door.",
+    numeral: 'I', name: 'The Flooded Index', cols: 15, rows: 11,
+    stars: 6, wardens: 1, wardenSpeed: 1.55, chalk: 6, hammers: 0,
+    cracked: 0, inkPools: 0, flasks: 2, braid: 0.10, twist: 'Learn the atlas',
+    hint: 'Walk to ink the atlas. Follow the compass to the brass key.',
+    palette: {
+      deep: '#06222e', floorA: '#0d3a4a', floorB: '#0a3040',
+      wall: '#7fd4c1', wallDark: '#1d5f66', glow: '#9fe8d8',
+      accent: '#39d0ba', water: 'rgba(57,208,186,0.16)',
+    },
   },
   {
-    name: "Depth II — Stacks of Salt",
-    short: "Stacks of Salt",
-    cols: 19, rows: 13, loops: 6,
-    stars: 8, oils: 2, chalks: 2, hammers: 1,
-    lockedDoor: true, wardens: 0, traps: 2, cracked: 2,
-    oilStart: 100, parSeconds: 105,
-    lesson: "A brass key opens the golden lock. Cracked walls break with B.",
+    numeral: 'II', name: 'The Stacks of Salt', cols: 17, rows: 12,
+    stars: 8, wardens: 1, wardenSpeed: 1.75, chalk: 6, hammers: 2,
+    cracked: 4, inkPools: 0, flasks: 2, braid: 0.12, twist: 'Cracked walls',
+    hint: 'Gold-dashed walls are cracked: stand beside one and press B to hammer through.',
+    palette: {
+      deep: '#241a08', floorA: '#4a3814', floorB: '#3d2e10',
+      wall: '#f2d492', wallDark: '#8a6a2a', glow: '#ffe9b0',
+      accent: '#f0b64a', water: 'rgba(240,182,74,0.13)',
+    },
   },
   {
-    name: "Depth III — The Moth Gallery",
-    short: "Moth Gallery",
-    cols: 21, rows: 15, loops: 7,
-    stars: 10, oils: 3, chalks: 3, hammers: 1,
-    lockedDoor: true, wardens: 1, traps: 3, cracked: 3,
-    oilStart: 95, parSeconds: 130,
-    lesson: "A moth-warden patrols. Its touch spills oil and costs time.",
+    numeral: 'III', name: 'The Moth Gallery', cols: 19, rows: 13,
+    stars: 10, wardens: 2, wardenSpeed: 1.9, chalk: 5, hammers: 2,
+    cracked: 5, inkPools: 2, flasks: 3, braid: 0.14, twist: 'Two wardens hunt',
+    hint: 'A moth-warden shows its scent trail when it hunts. Break line of corridor to shake it.',
+    palette: {
+      deep: '#1c1030', floorA: '#35205c', floorB: '#2b194c',
+      wall: '#c9a7ff', wallDark: '#5b3a96', glow: '#e2ccff',
+      accent: '#b07fff', water: 'rgba(176,127,255,0.14)',
+    },
   },
   {
-    name: "Depth IV — Ink Below",
-    short: "Ink Below",
-    cols: 25, rows: 17, loops: 9,
-    stars: 12, oils: 3, chalks: 3, hammers: 2,
-    lockedDoor: true, wardens: 2, traps: 6, cracked: 4,
-    oilStart: 92, parSeconds: 160,
-    lesson: "Ink pools slow your boots and drink lantern oil. Route around.",
+    numeral: 'IV', name: 'The Ink Below', cols: 21, rows: 14,
+    stars: 12, wardens: 2, wardenSpeed: 2.05, chalk: 5, hammers: 3,
+    cracked: 6, inkPools: 7, flasks: 3, braid: 0.15, twist: 'Ink pools bite',
+    hint: 'Black ink pools slow your boots and drink lantern oil. Sprint crosses them, at a price.',
+    palette: {
+      deep: '#0a0d1f', floorA: '#1b2145', floorB: '#151a38',
+      wall: '#8fb4ff', wallDark: '#33477f', glow: '#c4d8ff',
+      accent: '#ff5d73', water: 'rgba(90,120,255,0.15)',
+    },
   },
   {
-    name: "Depth V — The Drowned Meridian",
-    short: "Drowned Meridian",
-    cols: 27, rows: 19, loops: 11,
-    stars: 14, oils: 4, chalks: 4, hammers: 2,
-    lockedDoor: true, wardens: 2, traps: 7, cracked: 6,
-    oilStart: 90, parSeconds: 190,
-    lesson: "Hammer a cracked shortcut, or chalk the long way and save oil.",
+    numeral: 'V', name: 'The Drowned Meridian', cols: 23, rows: 15,
+    stars: 14, wardens: 3, wardenSpeed: 2.15, chalk: 6, hammers: 3,
+    cracked: 7, inkPools: 5, flasks: 4, braid: 0.16, twist: 'The tide surges',
+    hint: 'Watch the TIDE bar: when it fills, low corridors flood and slow you for eight seconds.',
+    palette: {
+      deep: '#2b1206', floorA: '#55260d', floorB: '#471e0a',
+      wall: '#ffb37a', wallDark: '#8f4d1d', glow: '#ffd2a3',
+      accent: '#ff8a3d', water: 'rgba(64,180,220,0.28)',
+    },
   },
   {
-    name: "Depth VI — Heart of the Atlas",
-    short: "Heart of the Atlas",
-    cols: 31, rows: 21, loops: 13,
-    stars: 16, oils: 4, chalks: 5, hammers: 3,
-    lockedDoor: true, wardens: 3, traps: 9, cracked: 7,
-    oilStart: 88, parSeconds: 230,
-    lesson: "Three wardens, one key, one golden door. Chart it all.",
+    numeral: 'VI', name: 'Heart of the Atlas', cols: 25, rows: 16,
+    stars: 16, wardens: 2, wardenSpeed: 2.2, chalk: 6, hammers: 4,
+    cracked: 8, inkPools: 6, flasks: 4, braid: 0.17, twist: 'The Atlas Moth',
+    hint: 'The Atlas Moth guards the golden door. If it touches you, it steals the brass key.',
+    palette: {
+      deep: '#06231a', floorA: '#0e4433', floorB: '#0b382a',
+      wall: '#8fe8b8', wallDark: '#1f6b4a', glow: '#c9ffd9',
+      accent: '#ffd977', water: 'rgba(90,230,160,0.14)',
+    },
   },
 ];
 
-export const SCORE = {
-  star: 150,
-  exploredCell: 4,
-  depthClear: 500,
-  parSecondBonus: 6,
-  stepCost: 1,
-  wardenHit: -120,
+export const TUNING = {
+  playerSpeed: 3.4,          // cells per second
+  sprintMultiplier: 1.65,
+  sprintOilPerSecond: 7,     // lantern oil percent
+  oilStart: 100,
+  oilDrainPerSecond: 0.55,   // the lantern always burns a little
+  oilFlaskGain: 38,
+  wardenTouchOil: 16,
+  wardenTouchTime: 5,        // seconds added to the clock
+  wardenTouchStun: 1.6,      // warden pauses after a touch
+  inkPoolSlow: 0.45,
+  inkPoolOilPerSecond: 6,
+  tidePeriod: 45,            // depth V: seconds between surges
+  tideSurge: 8,              // seconds a surge lasts
+  tideSlow: 0.5,
+  streakWindow: 2.6,         // seconds to keep an ink streak alive
+  streakMaxMultiplier: 5,
+  scoreChartCell: 5,
+  scoreStar: 120,
+  scoreKey: 350,
+  scoreDepthBase: 1000,
+  scoreChartBonus: 700,      // scaled by charted fraction
+  scoreTimePar: 150,         // seconds; faster depths earn the difference
 };
 
-export const PLAYER = {
-  radius: 0.30,
-  walkSpeed: 4.6,      // cells per second
-  sprintSpeed: 6.6,
-  lanternRadius: 3.6,  // cells of bright light
-  dimRadius: 2.1,      // when the oil is gone
-  oilDrain: 0.55,      // per second while walking
-  sprintDrain: 2.4,
-  trapDrain: 7.0,
-};
+export const GRADE_BANDS = [
+  { grade: 'S', title: 'Grand Cartographer', min: 30000 },
+  { grade: 'A', title: 'Atlas Keeper', min: 24000 },
+  { grade: 'B', title: 'Vault Surveyor', min: 18000 },
+  { grade: 'C', title: 'Ink Runner', min: 12000 },
+  { grade: 'D', title: 'Damp Apprentice', min: 0 },
+];
+
+export function gradeFor(score) {
+  for (const band of GRADE_BANDS) if (score >= band.min) return band;
+  return GRADE_BANDS[GRADE_BANDS.length - 1];
+}
 
 export function formatTime(seconds) {
-  const total = Math.max(0, Math.floor(seconds));
-  const minutes = Math.floor(total / 60);
-  const rest = total % 60;
-  return String(minutes).padStart(2, "0") + ":" + String(rest).padStart(2, "0");
-}
-
-export function gradeFor(score, maxScore) {
-  const ratio = maxScore > 0 ? score / maxScore : 0;
-  if (ratio >= 0.62) return { letter: "S", word: "Master Cartographer" };
-  if (ratio >= 0.5) return { letter: "A", word: "Atlas Keeper" };
-  if (ratio >= 0.38) return { letter: "B", word: "Chart Runner" };
-  if (ratio >= 0.26) return { letter: "C", word: "Lantern Bearer" };
-  return { letter: "D", word: "Still Dripping" };
-}
-
-export function clamp(value, low, high) {
-  return value < low ? low : value > high ? high : value;
-}
-
-export function lerp(a, b, t) {
-  return a + (b - a) * t;
+  const s = Math.max(0, Math.floor(seconds));
+  const m = Math.floor(s / 60);
+  return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }

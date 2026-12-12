@@ -1,107 +1,130 @@
-// Moth-wardens: pale moths the size of dogs that patrol the flooded stacks.
-// They wander between far cells, but if the cartographer's lantern comes
-// within sight they hunt along the corridors (the same BFS routes the player
-// walks). A touch spills lantern oil, costs score and time, and knocks the
-// cartographer back to the last chalk marker — or the depth entrance.
-// Wardens never cross the locked golden door: the key route stays a refuge.
+// Moth-warden behaviour. A warden patrols between far corners of its vault
+// until the cartographer's lantern light (or a sprint, or a hammer blow)
+// gives the scent away; then it hunts along the true shortest corridor path
+// and shows that path as a dotted scent trail, so being chased is readable
+// and escapable rather than random. The Atlas Moth of depth VI is bigger,
+// faster, guards the golden door, and steals the brass key on a touch.
 
-import { bfsPath } from "./pathfind.js";
+import { findPath, distanceField, cellIndex } from './pathfind.js';
 
-const PATROL_SPEED = 1.7;   // cells per second
-const HUNT_SPEED = 2.55;    // slower than the player's walk, faster than dawdling
-const SIGHT_CELLS = 6.5;
-const TOUCH_CELLS = 0.55;
-
-export function createWardens(maze, rng) {
-  return maze.wardenSpawns.map((spawn, index) => ({
-    x: spawn.x + 0.5,
-    y: spawn.y + 0.5,
-    homeX: spawn.x,
-    homeY: spawn.y,
-    path: [],
-    pathIndex: 0,
-    hunting: false,
-    wingPhase: rng.range(0, Math.PI * 2),
-    repathClock: index * 0.23,
-    alertClock: 0,
-    id: index,
+export function spawnWardens(level, depthIndex) {
+  return level.wardenSpawns.map((spot, i) => ({
+    x: spot.x + 0.5, y: spot.y + 0.5,
+    cellX: spot.x, cellY: spot.y,
+    path: [], pathAt: 0,
+    mode: 'patrol',
+    patrolTarget: null,
+    stun: 0,
+    repath: i * 0.11,
+    boss: depthIndex === 5 && i === 0,
+    speedScale: depthIndex === 5 && i === 0 ? 1.22 : 1,
+    trail: [],
+    alert: 0,
   }));
 }
 
-function pickPatrolTarget(state, warden, rng) {
-  const maze = state.maze;
-  for (let attempt = 0; attempt < 24; attempt += 1) {
-    const x = rng.int(0, maze.cols - 1);
-    const y = rng.int(0, maze.rows - 1);
-    const path = bfsPath(maze, Math.floor(warden.x), Math.floor(warden.y), x, y, {
-      forWarden: true, broken: state.brokenWalls,
-    });
-    if (path.length >= 7) return path;
+function moveAlongPath(warden, dt, speed) {
+  if (!warden.path.length) return true;
+  const target = warden.path[0];
+  const tx = target.x + 0.5, ty = target.y + 0.5;
+  const dx = tx - warden.x, dy = ty - warden.y;
+  const dist = Math.hypot(dx, dy);
+  const step = speed * dt;
+  if (dist <= step) {
+    warden.x = tx; warden.y = ty;
+    warden.cellX = target.x; warden.cellY = target.y;
+    warden.path.shift();
+    return warden.path.length === 0;
   }
-  return [];
+  warden.x += (dx / dist) * step;
+  warden.y += (dy / dist) * step;
+  warden.cellX = Math.floor(warden.x);
+  warden.cellY = Math.floor(warden.y);
+  return false;
 }
 
-export function updateWardens(state, dt, rng, events) {
-  const player = state.player;
-  for (const warden of state.wardens) {
-    warden.wingPhase += dt * (warden.hunting ? 22 : 13);
-    warden.repathClock -= dt;
-    warden.alertClock -= dt;
-
-    const distanceToPlayer = Math.hypot(player.x - warden.x, player.y - warden.y);
-    const seesPlayer = distanceToPlayer < SIGHT_CELLS && state.screen === "play";
-    if (seesPlayer && !warden.hunting && warden.alertClock <= 0) {
-      events.push({ type: "wardenAlert", warden });
-      warden.alertClock = 4;
-    }
-    warden.hunting = seesPlayer;
-
-    if (warden.repathClock <= 0) {
-      warden.repathClock = warden.hunting ? 0.45 : 1.4;
-      if (warden.hunting) {
-        warden.path = bfsPath(
-          state.maze, Math.floor(warden.x), Math.floor(warden.y),
-          player.cellX, player.cellY,
-          { forWarden: true, broken: state.brokenWalls },
-        );
-      } else if (warden.pathIndex >= warden.path.length) {
-        warden.path = pickPatrolTarget(state, warden, rng);
-      }
-      warden.pathIndex = Math.min(1, warden.path.length);
-    }
-
-    // Follow the path cell centres; when hunting the last leg is the player.
-    let target = null;
-    if (warden.pathIndex < warden.path.length) {
-      const cell = warden.path[warden.pathIndex];
-      target = { x: cell.x + 0.5, y: cell.y + 0.5 };
-    } else if (warden.hunting) {
-      target = { x: player.x, y: player.y };
-    }
-    if (target) {
-      const dx = target.x - warden.x;
-      const dy = target.y - warden.y;
-      const distance = Math.hypot(dx, dy);
-      const speed = warden.hunting ? HUNT_SPEED : PATROL_SPEED;
-      if (distance < 0.08) {
-        warden.pathIndex += 1;
-      } else {
-        const step = Math.min(distance, speed * dt);
-        warden.x += (dx / distance) * step;
-        warden.y += (dy / distance) * step;
-      }
-    }
-
-    if (distanceToPlayer < TOUCH_CELLS && player.invulnerable <= 0 && state.screen === "play") {
-      events.push({ type: "wardenHit", warden });
+function pickPatrolTarget(level, warden, rng) {
+  const { maze, start } = level;
+  const dist = distanceField(maze, warden.cellX, warden.cellY);
+  const candidates = [];
+  for (let y = 0; y < maze.rows; y++) {
+    for (let x = 0; x < maze.cols; x++) {
+      const d = dist[cellIndex(maze, x, y)];
+      if (d >= 7 && !(x === start.x && y === start.y)) candidates.push({ x, y, d });
     }
   }
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => b.d - a.d);
+  const pool = candidates.slice(0, Math.max(4, Math.floor(candidates.length / 4)));
+  return rng ? rng.pick(pool) : pool[0];
+}
+
+// Advance every warden. `senses` tells them how loud the player is being:
+// sprinting and hammering carry farther than careful walking, and a dim
+// lantern (low oil) is harder to smell than a bright one.
+export function updateWardens(state, dt, senses) {
+  const { level, player, depth } = state;
+  const events = [];
+  for (const warden of state.wardens) {
+    if (warden.stun > 0) {
+      warden.stun -= dt;
+      warden.trail = [];
+      continue;
+    }
+    const distToPlayer = Math.hypot(warden.x - player.x, warden.y - player.y);
+    const smellRange = (warden.boss ? 8.5 : 6.5)
+      + (senses.sprinting ? 2.5 : 0)
+      + (senses.hammerNoise > 0 ? 4 : 0)
+      - (player.oil < 30 ? 1.5 : 0);
+    const wasHunting = warden.mode === 'hunt';
+    if (distToPlayer <= smellRange) warden.alert = Math.min(1, warden.alert + dt * 1.8);
+    else warden.alert = Math.max(0, warden.alert - dt * 0.22);
+    warden.mode = warden.alert > 0.45 ? 'hunt' : 'patrol';
+    if (warden.mode === 'hunt' && !wasHunting) events.push({ type: 'warden-alert', warden });
+
+    warden.repath -= dt;
+    const speed = depth.wardenSpeed * warden.speedScale
+      * (warden.mode === 'hunt' ? 1 : 0.62);
+
+    if (warden.mode === 'hunt') {
+      if (warden.repath <= 0 || !warden.path.length) {
+        warden.repath = 0.35;
+        const path = findPath(level.maze, warden.cellX, warden.cellY,
+          Math.floor(player.x), Math.floor(player.y));
+        if (path) {
+          warden.path = path;
+          // The visible scent trail: the next few corridors it will take.
+          warden.trail = path.slice(0, 7);
+        }
+      }
+    } else {
+      warden.trail = [];
+      if (!warden.path.length) {
+        // The boss never strays far from the golden door it guards.
+        const anchor = warden.boss ? level.exit : null;
+        const target = anchor && Math.hypot(warden.cellX - anchor.x, warden.cellY - anchor.y) > 6
+          ? anchor
+          : pickPatrolTarget(level, warden, state.rng);
+        if (target) {
+          const path = findPath(level.maze, warden.cellX, warden.cellY, target.x, target.y);
+          if (path) warden.path = path;
+        }
+      }
+    }
+    moveAlongPath(warden, dt, speed);
+
+    if (distToPlayer < (warden.boss ? 0.72 : 0.55) && player.touchCooldown <= 0) {
+      events.push({ type: 'warden-touch', warden });
+    }
+  }
+  return events;
 }
 
 export function nearestWardenDistance(state) {
   let best = Infinity;
   for (const warden of state.wardens) {
-    best = Math.min(best, Math.hypot(state.player.x - warden.x, state.player.y - warden.y));
+    const d = Math.hypot(warden.x - state.player.x, warden.y - state.player.y);
+    if (d < best) best = d;
   }
   return best;
 }
