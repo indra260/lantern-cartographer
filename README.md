@@ -1,4 +1,4 @@
-# Lantern Cartographer — The Sunken Atlas
+# Lantern Cartographer — 6 flooded depths, 66 ink-stars, 11 moth-warden hunts, 1 brass key per vault
 
 [![make.fun competition](https://make.fun/badge/best-maze-game-20261212-1200.svg)](https://make.fun/c/best-maze-game-20261212-1200)
 [![rank](https://make.fun/badge/best-maze-game-20261212-1200/indra260/lantern-cartographer/rank.svg)](https://make.fun/c/best-maze-game-20261212-1200)
@@ -37,7 +37,10 @@ proven solvable before it is shown.
   corridors in a flowing line builds an **ink streak** worth up to ×5 score.
 - **Moth-wardens** patrol, then hunt along the true shortest path — their
   dotted scent trail shows the chase, so escapes are skill, not luck.
-  A touch costs lantern oil, clock time and your streak.
+  A touch costs lantern oil, clock time and your streak. Red dots on the
+  atlas track every warden and the panel counts the nearest one's distance
+  in cells, red while it hunts; a gold chevron on your lantern ring points
+  at the key, then at the EXIT.
 - **Shift** sprints and burns oil; **X** drops chalk marks that show on the
   atlas; **B** hammers cracked walls open (loudly). Oil flasks refill the
   lantern; a dark lantern is a slow lantern.
