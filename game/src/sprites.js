@@ -113,14 +113,28 @@ export function drawInkPool(ctx, x, y, cell, time) {
   }
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = 'rgba(120,140,255,0.5)';
-  ctx.lineWidth = 1.6;
+  // Violet warning rim and rising bubbles: an ink pool must read as a
+  // hazard that slows you, not as a hole in the floor.
+  ctx.strokeStyle = 'rgba(190,120,255,0.85)';
+  ctx.lineWidth = 2.4;
   ctx.stroke();
   const sheen = 0.25 + 0.2 * Math.sin(time * 1.6 + x);
-  ctx.fillStyle = `rgba(150,170,255,${sheen.toFixed(3)})`;
+  ctx.fillStyle = `rgba(190,160,255,${sheen.toFixed(3)})`;
   ctx.beginPath();
   ctx.ellipse(-cell * 0.12, -cell * 0.1, cell * 0.16, cell * 0.06, -0.5, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = 'rgba(220,190,255,0.8)';
+  for (let i = 0; i < 3; i++) {
+    const bx = Math.sin(x * 1.7 + i * 2.4) * cell * 0.22;
+    const by = -((time * 0.35 + i * 0.33 + x * 0.01) % 1) * cell * 0.3 + cell * 0.12;
+    ctx.beginPath();
+    ctx.arc(bx, by, 2.2 + i * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.font = `bold ${Math.max(9, Math.round(cell * 0.24))}px Georgia, serif`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(230,205,255,0.95)';
+  ctx.fillText('INK', 0, cell * 0.34);
   ctx.restore();
 }
 
@@ -208,7 +222,9 @@ export function drawExitDoor(ctx, x, y, cell, time, unlocked) {
 // a parchment roll on the back. Drawn large on purpose.
 export function drawCartographer(ctx, x, y, cell, time, facing, moving, sprinting, oilFrac) {
   const bob = moving ? Math.abs(Math.sin(time * (sprinting ? 13 : 9))) * cell * 0.07 : Math.sin(time * 2) * cell * 0.02;
-  const s = cell;
+  // Drawn a fifth larger than the cell: the hero must hold the frame
+  // against moth-wardens drawn at 1.12x, especially in deep small-cell vaults.
+  const s = cell * 1.18;
   // Lantern light pool.
   const lightR = cell * (1.7 + oilFrac * 1.5);
   const light = ctx.createRadialGradient(x, y, 0, x, y, lightR);

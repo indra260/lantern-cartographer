@@ -42,14 +42,14 @@ function button(ctx, x, y, w, h, label, time) {
 }
 
 const FEATURE_CHIPS = [
-  '6 DEPTHS, 6 PALETTES', 'FILLING ATLAS MAP', 'KEY + GOLDEN EXIT',
-  'MOTH-WARDEN CHASES', 'HAMMER SHORTCUTS', 'INK-STREAK ×5',
-  'TIDE SURGE', 'ATLAS MOTH BOSS',
+  '6 DEPTHS · 66 STARS', 'FILLING ATLAS MAP', 'KEY + GOLDEN EXIT',
+  '11 MOTH-WARDEN HUNTS', 'HAMMER SHORTCUTS', 'INK-STREAK ×5 SCORE',
+  'TIDE SURGE · INK POOLS', 'MOTH STEALS THE KEY',
 ];
 
 export function drawTitle(ctx, state) {
   const { time } = state;
-  ctx.fillStyle = 'rgba(3,14,22,0.55)';
+  ctx.fillStyle = 'rgba(3,14,22,0.72)';
   ctx.fillRect(MAZE_BOX.x, MAZE_BOX.y, MAZE_BOX.w, MAZE_BOX.h);
   const cx = MAZE_BOX.x + MAZE_BOX.w / 2;
   ctx.textAlign = 'center';
@@ -283,10 +283,11 @@ export function drawPause(ctx, state) {
     'B — hammer a gold-dashed cracked wall',
     'Find the brass key, then reach the golden EXIT.',
     'Chart corridors in a flowing line to build the ink streak.',
+    'Red dots on the atlas are wardens; the panel counts their distance.',
     'A warden touch costs oil, time and your streak.',
     'Depth V floods on the tide; the Atlas Moth steals keys.',
   ];
-  lines.forEach((line, i) => ctx.fillText(line, cx, 272 + i * 33));
+  lines.forEach((line, i) => ctx.fillText(line, cx, 262 + i * 29));
   ctx.font = 'italic 18px Georgia, serif';
   ctx.fillStyle = 'rgba(246,236,210,0.8)';
   ctx.fillText('P or Esc — resume · R — restart depth · M — mute', cx, 548);

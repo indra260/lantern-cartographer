@@ -43,8 +43,8 @@ export const DEPTHS = [
     cracked: 5, inkPools: 2, flasks: 3, braid: 0.14, twist: 'Two wardens hunt',
     hint: 'A moth-warden shows its scent trail when it hunts. Break line of corridor to shake it.',
     palette: {
-      deep: '#1c1030', floorA: '#35205c', floorB: '#2b194c',
-      wall: '#c9a7ff', wallDark: '#5b3a96', glow: '#e2ccff',
+      deep: '#22143c', floorA: '#422a6e', floorB: '#37225e',
+      wall: '#d3b5ff', wallDark: '#6b46ad', glow: '#e2ccff',
       accent: '#b07fff', water: 'rgba(176,127,255,0.14)',
     },
   },
@@ -65,9 +65,9 @@ export const DEPTHS = [
     cracked: 7, inkPools: 5, flasks: 4, braid: 0.16, twist: 'The tide surges',
     hint: 'Watch the TIDE bar: when it fills, low corridors flood and slow you for eight seconds.',
     palette: {
-      deep: '#2b1206', floorA: '#55260d', floorB: '#471e0a',
-      wall: '#ffb37a', wallDark: '#8f4d1d', glow: '#ffd2a3',
-      accent: '#ff8a3d', water: 'rgba(64,180,220,0.28)',
+      deep: '#331806', floorA: '#6e3410', floorB: '#5c2a0c',
+      wall: '#ffc08a', wallDark: '#a35a24', glow: '#ffd2a3',
+      accent: '#ff8a3d', water: 'rgba(64,190,235,0.42)',
     },
   },
   {
@@ -86,19 +86,23 @@ export const DEPTHS = [
 export const TUNING = {
   playerSpeed: 3.4,          // cells per second
   sprintMultiplier: 1.65,
-  sprintOilPerSecond: 7,     // lantern oil percent
+  sprintOilPerSecond: 5.5,   // lantern oil percent
   oilStart: 100,
-  oilDrainPerSecond: 0.55,   // the lantern always burns a little
-  oilFlaskGain: 38,
-  wardenTouchOil: 16,
-  wardenTouchTime: 5,        // seconds added to the clock
+  // Oil economy retuned from a full-atlas playtest: at 0.55/s the lantern
+  // died in depths III, V and VI even on an optimal route, so the last
+  // third of every deep vault was played slow and dark. 0.38/s plus a
+  // richer flask keeps the pressure without the dead lantern.
+  oilDrainPerSecond: 0.38,   // the lantern always burns a little
+  oilFlaskGain: 45,
+  wardenTouchOil: 12,
+  wardenTouchTime: 4,        // seconds added to the clock
   wardenTouchStun: 1.6,      // warden pauses after a touch
   inkPoolSlow: 0.45,
   inkPoolOilPerSecond: 6,
   tidePeriod: 45,            // depth V: seconds between surges
   tideSurge: 8,              // seconds a surge lasts
   tideSlow: 0.5,
-  streakWindow: 2.6,         // seconds to keep an ink streak alive
+  streakWindow: 3.2,         // seconds to keep an ink streak alive
   streakMaxMultiplier: 5,
   scoreChartCell: 5,
   scoreStar: 120,

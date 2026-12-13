@@ -21,6 +21,20 @@ function walkToward(state, helpers, goal, stopWithinCells) {
   return -1;
 }
 
+// Walk to the nearest untaken ink-stars first, as a player charting dead
+// ends on the way would: less backtracking, a livelier streak, a clock
+// that does not read as a slog in the staged frame.
+function collectStars(state, helpers, count) {
+  for (let i = 0; i < count && state.screen === 'play'; i++) {
+    const remaining = state.level.stars.filter((s) => !s.taken);
+    if (!remaining.length) return;
+    remaining.sort((a, b) =>
+      Math.hypot(a.x - state.player.x, a.y - state.player.y)
+      - Math.hypot(b.x - state.player.x, b.y - state.player.y));
+    helpers.walkRouteTo(remaining[0].x, remaining[0].y, 120);
+  }
+}
+
 function collectKey(state, helpers) {
   let guard = 0;
   while (!state.level.key.held && guard++ < 12 && state.screen === 'play') {
@@ -38,13 +52,12 @@ function stageCover(state, helpers) {
   helpers.loadDepth(2);
   state.screen = 'play';
   collectKey(state, helpers);
-  // Detour through an ink-star and an oil flask so counter, streak and
-  // lantern all read alive in the frame.
-  const star = state.level.stars.find((s) => !s.taken);
-  if (star) helpers.walkRouteTo(star.x, star.y, 120);
+  // Detour through three ink-stars and an oil flask so counter, streak and
+  // lantern all read alive in the frame (1/10 read as grind, 3/10 as a run).
+  collectStars(state, helpers, 3);
   const flask = state.level.flasks.find((f) => !f.taken);
-  if (flask && state.player.oil < 70) helpers.walkRouteTo(flask.x, flask.y, 120);
-  walkToward(state, helpers, state.level.exit, 6);
+  if (flask && state.player.oil < 85) helpers.walkRouteTo(flask.x, flask.y, 120);
+  walkToward(state, helpers, state.level.exit, 9);
   // Set the golden route to the door and let the nearest warden commit.
   const { setRoute } = helpers;
   if (setRoute) setRoute(state, state.level.exit.x, state.level.exit.y);
@@ -77,12 +90,11 @@ function stageCover(state, helpers) {
 }
 
 function stageTitle(state, helpers) {
-  // The title over a partly-charted first vault, atlas panel fully visible.
+  // The title over the opening of a run: atlas partly inked, compass still
+  // pointing at the brass key, checklist untouched. A title frame showing
+  // "key held, 73% charted" reads as a bug, not as a beginning.
   helpers.newRun(state.seed);
-  helpers.walkRouteTo(state.level.key.x, state.level.key.y, 180);
-  const star = state.level.stars.find((s) => !s.taken);
-  if (star) helpers.walkRouteTo(star.x, star.y, 120);
-  walkToward(state, helpers, state.level.exit, 6);
+  walkToward(state, helpers, state.level.key, 7);
   state.screen = 'title';
   state.bannerTimer = 0;
   state.hint = 'Six depths, one lantern. Chart them all.';
@@ -95,9 +107,8 @@ function stageDepth5(state, helpers) {
   helpers.loadDepth(4);
   state.screen = 'play';
   collectKey(state, helpers);
-  const star = state.level.stars.find((s) => !s.taken);
-  if (star) helpers.walkRouteTo(star.x, star.y, 120);
-  walkToward(state, helpers, state.level.exit, 7);
+  collectStars(state, helpers, 2);
+  walkToward(state, helpers, state.level.exit, 10);
   state.tideSurge = 5.5;
   helpers.advance(0.4, null);
   state.tideSurge = 5.5;

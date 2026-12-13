@@ -203,21 +203,42 @@ function drawWalls(ctx, state, geo) {
 
 function drawRouteAndTrails(ctx, state, geo) {
   const { player, time } = state;
-  // The golden route ribbon from a click.
+  // The golden route ribbon from a click: a dark underlay so it survives
+  // every palette, a bright marching core, and chevrons that point the way
+  // the cartographer will actually walk.
   if (player.route.length) {
-    ctx.strokeStyle = 'rgba(255,205,90,0.85)';
-    ctx.lineWidth = 4;
-    ctx.setLineDash([2, 11]);
+    const points = [{ x: geo.ox + player.x * geo.cell, y: geo.oy + player.y * geo.cell }];
+    for (const step of player.route) points.push(cellCentre(geo, step.x, step.y));
     ctx.lineCap = 'round';
-    ctx.lineDashOffset = -time * 46;
-    ctx.beginPath();
-    ctx.moveTo(geo.ox + player.x * geo.cell, geo.oy + player.y * geo.cell);
-    for (const step of player.route) {
-      const c = cellCentre(geo, step.x, step.y);
-      ctx.lineTo(c.x, c.y);
+    ctx.lineJoin = 'round';
+    for (const pass of [
+      { style: 'rgba(42,26,4,0.75)', width: 9, dash: [] },
+      { style: 'rgba(255,205,90,0.95)', width: 4.5, dash: [3, 10] },
+    ]) {
+      ctx.strokeStyle = pass.style;
+      ctx.lineWidth = pass.width;
+      ctx.setLineDash(pass.dash);
+      ctx.lineDashOffset = -time * 52;
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      for (const p of points.slice(1)) ctx.lineTo(p.x, p.y);
+      ctx.stroke();
     }
-    ctx.stroke();
     ctx.setLineDash([]);
+    ctx.fillStyle = '#ffd977';
+    for (let i = 1; i < points.length; i += 2) {
+      const a = points[i - 1], b = points[i];
+      const ang = Math.atan2(b.y - a.y, b.x - a.x);
+      const r = Math.max(5, geo.cell * 0.16);
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.moveTo(r, 0); ctx.lineTo(-r * 0.7, -r * 0.75); ctx.lineTo(-r * 0.7, r * 0.75);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
     const target = player.route[player.route.length - 1];
     const c = cellCentre(geo, target.x, target.y);
     ctx.strokeStyle = GOLD_BRIGHT;
@@ -262,7 +283,12 @@ function drawMazeContents(ctx, state, geo) {
   const startC = cellCentre(geo, level.start.x, level.start.y);
   ctx.font = `bold ${Math.max(11, Math.round(geo.cell * 0.3))}px Georgia, serif`;
   const sw = ctx.measureText('START').width + 14;
-  roundRect(ctx, startC.x - sw / 2, startC.y + geo.cell * 0.18, sw, geo.cell * 0.42, 6);
+  // Clamp the plaque inside the vault: START sits in a corner cell and the
+  // label must never bleed off the frame edge.
+  const startX = Math.max(geo.ox + sw / 2 + 2,
+    Math.min(geo.ox + geo.w - sw / 2 - 2, startC.x));
+  const startY = Math.min(geo.oy + geo.h - geo.cell * 0.46, startC.y + geo.cell * 0.18);
+  roundRect(ctx, startX - sw / 2, startY, sw, geo.cell * 0.42, 6);
   ctx.fillStyle = 'rgba(6,34,40,0.92)';
   ctx.fill();
   ctx.strokeStyle = '#39d0ba';
@@ -270,7 +296,7 @@ function drawMazeContents(ctx, state, geo) {
   ctx.stroke();
   ctx.fillStyle = '#7fe8d8';
   ctx.textAlign = 'center';
-  ctx.fillText('START', startC.x, startC.y + geo.cell * 0.47);
+  ctx.fillText('START', startX, startY + geo.cell * 0.29);
 
   level.stars.forEach((star, i) => {
     if (star.taken) return;
@@ -295,6 +321,23 @@ function drawMazeContents(ctx, state, geo) {
   }
   const exitC = cellCentre(geo, level.exit.x, level.exit.y);
   drawExitDoor(ctx, exitC.x, exitC.y, geo.cell, time, level.key.held);
+  // EXIT plaque, clamped inside the vault, saying plainly whether the
+  // golden door is open or still locked — readable in a shrunken frame.
+  const exitLabel = level.key.held ? 'EXIT — OPEN' : 'EXIT · LOCKED';
+  ctx.font = `bold ${Math.max(11, Math.round(geo.cell * 0.3))}px Georgia, serif`;
+  const ew = ctx.measureText(exitLabel).width + 16;
+  const exitX = Math.max(geo.ox + ew / 2 + 2,
+    Math.min(geo.ox + geo.w - ew / 2 - 2, exitC.x));
+  const exitY = Math.max(geo.oy + 4, exitC.y - geo.cell * 0.95);
+  roundRect(ctx, exitX - ew / 2, exitY, ew, geo.cell * 0.42, 6);
+  ctx.fillStyle = level.key.held ? 'rgba(84,58,6,0.94)' : 'rgba(30,26,20,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = GOLD_BRIGHT;
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.fillStyle = GOLD_BRIGHT;
+  ctx.textAlign = 'center';
+  ctx.fillText(exitLabel, exitX, exitY + geo.cell * 0.29);
   drawRouteAndTrails(ctx, state, geo);
   for (const warden of state.wardens) {
     drawMothWarden(ctx, geo.ox + warden.x * geo.cell, geo.oy + warden.y * geo.cell,
@@ -304,7 +347,33 @@ function drawMazeContents(ctx, state, geo) {
         stunned: warden.stun > 0,
       });
   }
-  drawCartographer(ctx, geo.ox + player.x * geo.cell, geo.oy + player.y * geo.cell,
+  // Hero marker: a pulsing gold ring under the cartographer plus a small
+  // chevron on the ring pointing at the current goal (key, then EXIT), so
+  // the first five seconds answer "who am I and where am I going".
+  const heroX = geo.ox + player.x * geo.cell, heroY = geo.oy + player.y * geo.cell;
+  const ringR = geo.cell * (0.46 + 0.05 * Math.sin(time * 4));
+  ctx.strokeStyle = 'rgba(255,217,119,0.9)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(heroX, heroY + geo.cell * 0.34, ringR, ringR * 0.38, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  const goal = level.key.held ? level.exit : level.key;
+  const goalAng = Math.atan2(goal.y + 0.5 - player.y, goal.x + 0.5 - player.x);
+  ctx.save();
+  ctx.translate(heroX + Math.cos(goalAng) * geo.cell * 0.62,
+    heroY + Math.sin(goalAng) * geo.cell * 0.62);
+  ctx.rotate(goalAng);
+  ctx.fillStyle = '#ffd977';
+  ctx.strokeStyle = 'rgba(42,26,4,0.9)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  const cr = Math.max(7, geo.cell * 0.2);
+  ctx.moveTo(cr, 0); ctx.lineTo(-cr * 0.7, -cr * 0.8); ctx.lineTo(-cr * 0.7, cr * 0.8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  drawCartographer(ctx, heroX, heroY,
     geo.cell, time, player.facing, player.moving, player.sprinting, player.oil / 100);
 }
 
@@ -313,18 +382,21 @@ export function drawBanner(ctx, state) {
   const fade = Math.min(1, state.bannerTimer / 0.4);
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, fade));
-  ctx.font = 'bold 25px Georgia, serif';
-  const tw = ctx.measureText(state.banner).width + 44;
+  ctx.font = 'bold 23px Georgia, serif';
+  const tw = Math.min(MAZE_BOX.w - 24, ctx.measureText(state.banner).width + 44);
   const x = MAZE_BOX.x + (MAZE_BOX.w - tw) / 2;
-  roundRect(ctx, x, MAZE_BOX.y + 12, tw, 46, 12);
-  ctx.fillStyle = 'rgba(8,22,32,0.92)';
+  // The banner rides the BOTTOM of the vault: the key and the golden door
+  // live up top in most depths, and a banner must never hide the goal.
+  const y = MAZE_BOX.y + MAZE_BOX.h - 56;
+  roundRect(ctx, x, y, tw, 44, 12);
+  ctx.fillStyle = 'rgba(8,22,32,0.93)';
   ctx.fill();
   ctx.strokeStyle = GOLD;
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.fillStyle = GOLD_BRIGHT;
   ctx.textAlign = 'center';
-  ctx.fillText(state.banner, MAZE_BOX.x + MAZE_BOX.w / 2, MAZE_BOX.y + 43);
+  ctx.fillText(state.banner, MAZE_BOX.x + MAZE_BOX.w / 2, y + 30);
   ctx.restore();
 }
 
@@ -392,6 +464,13 @@ function drawAtlasMap(ctx, state, x, y, w, h) {
     ctx.moveTo(cxp + r, cyp - r); ctx.lineTo(cxp - r, cyp + r);
     ctx.stroke();
   }
+  // Warden danger dots on the parchment: the atlas is also a warning
+  // system, so a hunt is visible even when the moth is off your corridor.
+  for (const warden of state.wardens) {
+    const hunting = warden.mode === 'hunt' && warden.stun <= 0;
+    mark(Math.floor(warden.x), Math.floor(warden.y),
+      hunting ? '#c22e3d' : '#a34d8f', Math.max(3.6, cell * (hunting ? 0.36 : 0.28)));
+  }
   mark(Math.floor(state.player.x), Math.floor(state.player.y), '#0e7a6a', Math.max(4, cell * 0.36));
 }
 
@@ -451,9 +530,11 @@ export function drawPanel(ctx, state) {
   ctx.font = 'bold 19px Georgia, serif';
   ctx.fillText(`CHARTED ${Math.round(chartedFrac * 100)}%`, x + 22, y + 292);
   ctx.textAlign = 'right';
-  ctx.font = 'italic 14.5px Georgia, serif';
-  ctx.fillStyle = '#5e471c';
-  ctx.fillText('fills as you walk', x + w - 22, y + 292);
+  ctx.font = 'bold 14.5px Georgia, serif';
+  ctx.fillStyle = '#0e7a6a';
+  ctx.fillText('● you   ', x + w - 96, y + 292);
+  ctx.fillStyle = '#c22e3d';
+  ctx.fillText('● warden', x + w - 22, y + 292);
 
   // Objective checklist: the run's contract, always visible.
   const starsGot = level.stars.filter((s) => s.taken).length;
@@ -469,7 +550,7 @@ export function drawPanel(ctx, state) {
   const goal = level.key.held ? level.exit : level.key;
   const goalName = level.key.held ? 'EXIT' : 'KEY';
   const angle = Math.atan2(goal.y + 0.5 - player.y, goal.x + 0.5 - player.x);
-  const compassX = x + 52, compassY = y + 412;
+  const compassX = x + 52, compassY = y + 408;
   ctx.beginPath();
   ctx.arc(compassX, compassY, 30, 0, Math.PI * 2);
   ctx.fillStyle = '#f6ecd2';
@@ -497,10 +578,25 @@ export function drawPanel(ctx, state) {
   ctx.textAlign = 'left';
   ctx.fillStyle = INK;
   ctx.font = 'bold 18px Georgia, serif';
-  ctx.fillText(`COMPASS → ${goalName}`, x + 98, y + 406);
+  ctx.fillText(`COMPASS → ${goalName}`, x + 98, y + 400);
   ctx.font = '15.5px Georgia, serif';
   ctx.fillStyle = '#5e471c';
-  ctx.fillText(`${state.goalCells} cells by corridor`, x + 98, y + 428);
+  ctx.fillText(`${state.goalCells} cells by corridor`, x + 98, y + 422);
+  // Nearest-warden readout: distance in cells, red while it hunts, so the
+  // panel answers "how much trouble am I in" without hunting the maze.
+  let nearest = null;
+  for (const warden of state.wardens) {
+    const d = Math.hypot(warden.x - player.x, warden.y - player.y);
+    if (!nearest || d < nearest.d) nearest = { d, hunting: warden.mode === 'hunt' && warden.stun <= 0 };
+  }
+  if (nearest) {
+    ctx.font = 'bold 15.5px Georgia, serif';
+    ctx.fillStyle = nearest.hunting ? '#c22e3d' : '#5e471c';
+    ctx.fillText(nearest.hunting
+      ? `⚠ warden hunting · ${Math.max(1, Math.round(nearest.d))} cells away`
+      : `warden patrolling · ${Math.max(1, Math.round(nearest.d))} cells away`,
+    x + 98, y + 443);
+  }
 
   // Ink streak multiplier.
   const mult = streakMultiplier(player);
@@ -515,7 +611,7 @@ export function drawPanel(ctx, state) {
   roundRect(ctx, x + 22, y + 470, w - 44, 9, 4);
   ctx.fillStyle = 'rgba(122,90,40,0.3)';
   ctx.fill();
-  const streakFrac = player.streak > 0 ? Math.max(0, player.streakTimer / 2.6) : 0;
+  const streakFrac = player.streak > 0 ? Math.max(0, Math.min(1, player.streakTimer / 3.2)) : 0;
   if (streakFrac > 0) {
     roundRect(ctx, x + 22, y + 470, (w - 44) * streakFrac, 9, 4);
     ctx.fillStyle = '#e8a33d';
